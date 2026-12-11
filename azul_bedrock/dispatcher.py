@@ -10,6 +10,7 @@ from typing import Any, Callable, Sequence
 import httpx
 import multipart
 from pendulum.datetime import DateTime
+from pydantic import ValidationError
 from starlette.datastructures import UploadFile
 from starlette.status import HTTP_200_OK, HTTP_206_PARTIAL_CONTENT, HTTP_404_NOT_FOUND
 
@@ -24,6 +25,7 @@ from azul_bedrock.exceptions_bedrock import (
     DispatcherApiException,
     NetworkDataException,
 )
+from azul_bedrock.models_restapi.dispatcher import DispatcherStatusResponse
 
 logger = logging.getLogger(__name__)
 
@@ -805,3 +807,61 @@ class DispatcherAPI:
                 internal=ExceptionCodeEnum.DPDeleteBinaryBadStatusCode,
                 parameters={"status_code": rsp.status_code, "response_text": msg},
             )
+
+    async def async_get_status(self) -> DispatcherStatusResponse:
+        """Retrieve dispatcher status information asynchronously."""
+        try:
+            rsp = await self._async_client.get(f"{self._events_url}/status")
+        except httpx.RequestError as e:
+            raise DispatcherApiException(
+                ref="Unable to contact dispatcher for status",
+                internal=ExceptionCodeEnum.DPGetStatusUnableToContactDP,
+                parameters={"inner_exception": str(e)},
+            ) from e
+
+        if rsp.status_code != HTTP_200_OK:
+            raise DispatcherApiException(
+                response=rsp,
+                ref="Unable to retrieve dispatcher status",
+                internal=ExceptionCodeEnum.DPGetStatusBadStatusCode,
+                parameters={"response_text": rsp.text},
+            )
+
+        try:
+            return DispatcherStatusResponse.model_validate_json(rsp.content)
+        except ValidationError as e:
+            raise DispatcherApiException(
+                response=rsp,
+                ref="Invalid dispatcher status response",
+                internal=ExceptionCodeEnum.DPGetStatusInvalidResponse,
+                parameters={"inner_exception": str(e)},
+            ) from e
+
+    def get_status(self) -> DispatcherStatusResponse:
+        """Retrieve dispatcher status information."""
+        try:
+            rsp = self._client.get(f"{self._events_url}/status")
+        except httpx.RequestError as e:
+            raise DispatcherApiException(
+                ref="Unable to contact dispatcher for status",
+                internal=ExceptionCodeEnum.DPGetStatusUnableToContactDP,
+                parameters={"inner_exception": str(e)},
+            ) from e
+
+        if rsp.status_code != HTTP_200_OK:
+            raise DispatcherApiException(
+                response=rsp,
+                ref="Unable to retrieve dispatcher status",
+                internal=ExceptionCodeEnum.DPGetStatusBadStatusCode,
+                parameters={"response_text": rsp.text},
+            )
+
+        try:
+            return DispatcherStatusResponse.model_validate_json(rsp.content)
+        except ValidationError as e:
+            raise DispatcherApiException(
+                response=rsp,
+                ref="Invalid dispatcher status response",
+                internal=ExceptionCodeEnum.DPGetStatusInvalidResponse,
+                parameters={"inner_exception": str(e)},
+            ) from e

@@ -9,6 +9,10 @@ class ExceptionCodeEnum(StrEnum):
     TODO = "DevelopmentCodeWithRawExceptionOnly"
     # datastore
     BedrockInvalidCredentialType = "BedrockInvalidCredentialType"
+    # DP Get status
+    DPGetStatusUnableToContactDP = "DPGetStatusUnableToContactDP"
+    DPGetStatusBadStatusCode = "DPGetStatusBadStatusCode"
+    DPGetStatusInvalidResponse = "DPGetStatusInvalidResponse"
     # DP Get events
     DPGetEventsBadModelType = "DPGetEventsBadModelType"
     DPGetEventFailStatusCode = "DPGetEventFailStatusCode"
