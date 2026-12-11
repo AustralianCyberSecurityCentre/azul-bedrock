@@ -93,6 +93,100 @@ class TestDispatcherApi(unittest.IsolatedAsyncioTestCase):
         self.assertRaisesRegex(RuntimeError, "Could not parse request", _pr, "bytes=hyphenated-string")
         self.assertRaisesRegex(RuntimeError, "start and end are both empty", _pr, "bytes=-")
 
+    def test_get_status(self):
+        """Test retrieving dispatcher status."""
+
+        # No active statuses
+        self.editor.set_response(200, {"statuses": []})
+        resp = self.dp.get_status()
+
+        info = self.editor.get_last_request()
+        self.assertEqual(info.url, self.server + "/status")
+        self.assertEqual(info.body, b"")
+        self.assertEqual(resp.statuses, [])
+
+        # Plugins paused
+        self.editor.set_response(
+            200,
+            {
+                "statuses": [
+                    {
+                        "type": "plugins_paused",
+                        "reason": "restore",
+                        "message": "Plugin processing is temporarily paused",
+                    }
+                ]
+            },
+        )
+        resp = self.dp.get_status()
+
+        self.assertEqual(len(resp.statuses), 1)
+        self.assertEqual(resp.statuses[0].type, "plugins_paused")
+        self.assertEqual(resp.statuses[0].reason, "restore")
+        self.assertEqual(
+            resp.statuses[0].message,
+            "Plugin processing is temporarily paused",
+        )
+
+        # HTTP errors
+        for status in [500, 404]:
+            self.editor.set_response(status, {})
+            with self.assertRaises(DispatcherApiException) as ex:
+                self.dp.get_status()
+            self.assertEqual(ex.exception.status_code, status)
+
+        # Invalid response
+        self.editor.set_response(200, {"invalid": []})
+        with self.assertRaises(DispatcherApiException):
+            self.dp.get_status()
+
+    async def test_async_get_status(self):
+        """Test retrieving dispatcher status asynchronously."""
+
+        # No active statuses
+        self.editor.set_response(200, {"statuses": []})
+        resp = await self.dp.async_get_status()
+
+        info = self.editor.get_last_request()
+        self.assertEqual(info.url, self.server + "/status")
+        self.assertEqual(info.body, b"")
+        self.assertEqual(resp.statuses, [])
+
+        # Plugins paused
+        self.editor.set_response(
+            200,
+            {
+                "statuses": [
+                    {
+                        "type": "plugins_paused",
+                        "reason": "restore",
+                        "message": "Plugin processing is temporarily paused",
+                    }
+                ]
+            },
+        )
+        resp = await self.dp.async_get_status()
+
+        self.assertEqual(len(resp.statuses), 1)
+        self.assertEqual(resp.statuses[0].type, "plugins_paused")
+        self.assertEqual(resp.statuses[0].reason, "restore")
+        self.assertEqual(
+            resp.statuses[0].message,
+            "Plugin processing is temporarily paused",
+        )
+
+        # HTTP errors
+        for status in [500, 404]:
+            self.editor.set_response(status, {})
+            with self.assertRaises(DispatcherApiException) as ex:
+                await self.dp.async_get_status()
+            self.assertEqual(ex.exception.status_code, status)
+
+        # Invalid response
+        self.editor.set_response(200, {"invalid": []})
+        with self.assertRaises(DispatcherApiException):
+            await self.dp.async_get_status()
+
     def test_get_binary_events(self):
         generic_events = {"events": []}
         # Test main implementation
