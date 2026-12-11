@@ -5,12 +5,12 @@ import json
 import logging
 import typing
 from collections.abc import AsyncIterable
-from pydantic import ValidationError
 from typing import Any, Callable, Sequence
 
 import httpx
 import multipart
 from pendulum.datetime import DateTime
+from pydantic import ValidationError
 from starlette.datastructures import UploadFile
 from starlette.status import HTTP_200_OK, HTTP_206_PARTIAL_CONTENT, HTTP_404_NOT_FOUND
 
@@ -836,7 +836,7 @@ class DispatcherAPI:
                 internal=ExceptionCodeEnum.DPGetStatusInvalidResponse,
                 parameters={"inner_exception": str(e)},
             ) from e
-        
+
     def get_status(self) -> DispatcherStatusResponse:
         """Retrieve dispatcher status information."""
         try:
