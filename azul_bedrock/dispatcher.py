@@ -831,7 +831,6 @@ class DispatcherAPI:
             return DispatcherStatusResponse.model_validate_json(rsp.content)
         except ValidationError as e:
             raise DispatcherApiException(
-                response=rsp,
                 ref="Invalid dispatcher status response",
                 internal=ExceptionCodeEnum.DPGetStatusInvalidResponse,
                 parameters={"inner_exception": str(e)},
@@ -860,7 +859,6 @@ class DispatcherAPI:
             return DispatcherStatusResponse.model_validate_json(rsp.content)
         except ValidationError as e:
             raise DispatcherApiException(
-                response=rsp,
                 ref="Invalid dispatcher status response",
                 internal=ExceptionCodeEnum.DPGetStatusInvalidResponse,
                 parameters={"inner_exception": str(e)},

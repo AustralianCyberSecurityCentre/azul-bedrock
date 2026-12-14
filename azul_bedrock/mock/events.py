@@ -11,6 +11,12 @@ from azul_bedrock.mock import state
 router = APIRouter()
 
 
+@router.get("/status")
+async def get_status() -> dict:
+    """Return healthy dispatcher status without modifying mock state."""
+    return {"statuses": []}
+
+
 @router.get("/api/v2/event/{rest:path}")
 async def get_events(rest: str, request: Request, response: Response) -> bytes | list | dict | None:
     """Mocked endpoint."""

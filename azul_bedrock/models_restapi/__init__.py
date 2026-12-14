@@ -112,8 +112,15 @@ from azul_bedrock.restapi_security import (
     UserAccess,
     UserSecurity,
 )
+from azul_bedrock.models_restapi.dispatcher import (
+    DispatcherStatusEvent,
+    DispatcherStatusResponse,
+)
 
 __all__ = [
+    # Dispatcher
+    "DispatcherStatusEvent",
+    "DispatcherStatusResponse",
     # Alerter models
     "AlertRule",
     "AlertRuleCreate",
