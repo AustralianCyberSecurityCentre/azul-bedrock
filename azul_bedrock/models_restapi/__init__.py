@@ -66,6 +66,10 @@ from azul_bedrock.models_restapi.binaries_data import (
     SearchResult,
     SearchResultType,
 )
+from azul_bedrock.models_restapi.dispatcher import (
+    DispatcherStatusEvent,
+    DispatcherStatusResponse,
+)
 from azul_bedrock.models_restapi.features import (
     Feature,
     FeatureDescription,
@@ -111,10 +115,6 @@ from azul_bedrock.models_restapi.statistics import StatisticContainer, Statistic
 from azul_bedrock.restapi_security import (
     UserAccess,
     UserSecurity,
-)
-from azul_bedrock.models_restapi.dispatcher import (
-    DispatcherStatusEvent,
-    DispatcherStatusResponse,
 )
 
 __all__ = [
