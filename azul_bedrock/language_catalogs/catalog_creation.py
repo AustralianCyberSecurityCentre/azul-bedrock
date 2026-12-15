@@ -337,6 +337,9 @@ def _get_english_catalog() -> BabCatalog:
         ExceptionCodeEnum.ErrorStringEnumUnset.value: "no translation for the encountered dispatcher error",
         ExceptionCodeEnum.ErrorStringEnumAllEventsAgedOffImmediately.value: "All events to be published were filtered out: failed to produce any of the provided events as they were all filtered out by the following filters [{filters}], with {total_failures} response failures which are: {response_failures}",
         ExceptionCodeEnum.ErrorStringEnumAllEventsFiltered.value: "All events to be published were filtered out: all submitted events aged off immediately, is the submission time older than ageoff?",
+        ExceptionCodeEnum.DPGetStatusUnableToContactDP.value: "Unable to retrieve dispatcher status: {inner_exception}",
+        ExceptionCodeEnum.DPGetStatusBadStatusCode.value: "Unable to retrieve dispatcher status: {response_text}",
+        ExceptionCodeEnum.DPGetStatusInvalidResponse.value: "Invalid dispatcher status response: {inner_exception}",
         ### Alerter
         ExceptionCodeEnum.FailedToCreateRuleAsInvalidWebhook.value: "Rule cannot be created because the webhook_id:'{webhook_id}' is not configured.",
         ExceptionCodeEnum.FailedToUpdateRuleAsInvalidWebhook.value: "Rule cannot be updated because the webhook_id:'{webhook_id}' is not configured.",
