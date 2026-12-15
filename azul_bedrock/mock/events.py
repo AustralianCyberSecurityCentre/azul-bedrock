@@ -12,8 +12,12 @@ router = APIRouter()
 
 
 @router.get("/status")
-async def get_status() -> dict:
-    """Return healthy dispatcher status without modifying mock state."""
+async def get_status(request: Request, response: Response) -> dict:
+    """Return the configured dispatcher status response."""
+    await state.update_last(request)
+    body = state.get_default_resp(response)
+    if body is not False:
+        return json.loads(body)
     return {"statuses": []}
 
 
