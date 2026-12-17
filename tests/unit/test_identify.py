@@ -1,6 +1,9 @@
 import io
 import os
+import struct
 import unittest
+import zipfile
+import zlib
 
 import cart
 import pydantic
@@ -102,6 +105,39 @@ def test_file_formats(sha256: str, file_format: str, file_extension: str, magic:
         assert magic_calc == magic, msg_fn("file_ext", file_extension_calc, file_extension, sha256)
     if mime:
         assert mime_calc == mime, msg_fn("file_extension", file_extension_calc, file_extension, sha256)
+
+
+def _write_zip(path, entries):
+    with zipfile.ZipFile(path, "w") as zf:
+        for name, data in entries:
+            zf.writestr(name, data)
+
+
+def test_zip_ident_epub(tmp_path):
+    """EPUBs contain META-INF/ but must not be identified as jars."""
+    epub = tmp_path / "book.epub"
+    _write_zip(
+        epub,
+        [
+            ("mimetype", "application/epub+zip"),
+            ("META-INF/container.xml", "<container/>"),
+            ("OEBPS/content.opf", "<package/>"),
+        ],
+    )
+    assert identify.zip_ident(b"", str(epub), fallback="archive/zip") == "document/epub"
+
+    # A jar with a mimetype entry that is not EPUB must stay a jar.
+    jar = tmp_path / "app.jar"
+    _write_zip(jar, [("mimetype", "application/java-archive"), ("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\n")])
+    assert identify.zip_ident(b"", str(jar), fallback="archive/zip") == "java/jar"
+
+    # An unreadable (bad checksum) mimetype entry must not change the result.
+    corrupt = tmp_path / "corrupt.jar"
+    _write_zip(corrupt, [("mimetype", "application/epub+zip"), ("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\n")])
+    # Keep the content valid but break every stored copy of its CRC-32.
+    crc = struct.pack("<I", zlib.crc32(b"application/epub+zip"))
+    corrupt.write_bytes(corrupt.read_bytes().replace(crc, b"\x00\x00\x00\x00"))
+    assert identify.zip_ident(b"", str(corrupt), fallback="archive/zip") == "java/jar"
 
 
 """ Python code to allow you to format a whole directory read for processing.
