@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"regexp"
 	"strings"
@@ -371,8 +372,17 @@ func zipIdent(bufStartOfFile []byte, contentPath string, magic string, mime stri
 	}
 	// Get contents of directory.
 	var file_list []string
+	is_epub := false
 	for _, f := range zipReader.File {
 		file_list = append(file_list, f.Name)
+		// EPUB containers declare themselves in a "mimetype" entry (OCF spec).
+		if f.Name == "mimetype" && isEpubMimetype(f) {
+			is_epub = true
+		}
+	}
+	// EPUBs always contain META-INF/ so check before the jar heuristics.
+	if is_epub {
+		return "document/epub"
 	}
 	// Determine if the files in the zip means it's a special kind of archive.
 	tot_files, tot_class, tot_jar := 0, 0, 0
@@ -448,6 +458,22 @@ func zipIdent(bufStartOfFile []byte, contentPath string, magic string, mime stri
 	} else {
 		return "archive/zip"
 	}
+}
+
+// isEpubMimetype reports whether a zip "mimetype" entry holds the EPUB mime type.
+func isEpubMimetype(f *zip.File) bool {
+	rc, err := f.Open()
+	if err != nil {
+		return false
+	}
+	defer rc.Close()
+	buf := make([]byte, 64)
+	n, err := io.ReadFull(rc, buf)
+	// A short entry is expected, any other error (e.g. bad checksum) means it can't be trusted.
+	if err != nil && err != io.ErrUnexpectedEOF {
+		return false
+	}
+	return strings.TrimSpace(string(buf[:n])) == "application/epub+zip"
 }
 
 func dosIdent(bufStartOfFile []byte, contentPath string, magic string, mime string, currentType string, fallback string) string {
