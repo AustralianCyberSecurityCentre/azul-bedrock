@@ -1,8 +1,13 @@
 package identify
 
 import (
+	"archive/zip"
+	"bytes"
 	_ "embed"
+	"encoding/binary"
+	"hash/crc32"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -95,5 +100,73 @@ func TestIdentifyAllFiles(t *testing.T) {
 	for _, tc := range test_data.Identify_Tests {
 		t.Logf("Testing file '%v'", tc.Sha256)
 		testMatches(t, tc.Sha256, tc.File_Format, tc.File_Extension, tc.Magic, tc.Mime)
+	}
+}
+
+// writeZip creates a zip file with the given entries, in order.
+func writeZip(t *testing.T, entries [][2]string) string {
+	path := filepath.Join(t.TempDir(), "test.zip")
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	zw := zip.NewWriter(f)
+	for _, e := range entries {
+		// Store uncompressed so tests can corrupt entry data in place.
+		w, err := zw.CreateHeader(&zip.FileHeader{Name: e[0], Method: zip.Store})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write([]byte(e[1])); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestZipIdentEpub(t *testing.T) {
+	epub := writeZip(t, [][2]string{
+		{"mimetype", "application/epub+zip"},
+		{"META-INF/container.xml", "<container/>"},
+		{"OEBPS/content.opf", "<package/>"},
+	})
+	if got := zipIdent(nil, epub, "", "", "archive/zip", "archive/zip"); got != "document/epub" {
+		t.Errorf("epub identified as %q, want document/epub", got)
+	}
+	if _, ok := cfg.Id_Mappings_Map["document/epub"]; !ok {
+		t.Errorf("document/epub has no id mapping")
+	}
+
+	// A jar with a mimetype entry that is not EPUB must stay a jar.
+	jar := writeZip(t, [][2]string{
+		{"mimetype", "application/java-archive"},
+		{"META-INF/MANIFEST.MF", "Manifest-Version: 1.0\n"},
+	})
+	if got := zipIdent(nil, jar, "", "", "archive/zip", "archive/zip"); got != "java/jar" {
+		t.Errorf("jar identified as %q, want java/jar", got)
+	}
+
+	// An unreadable (bad checksum) mimetype entry must not change the result.
+	corrupt := writeZip(t, [][2]string{
+		{"mimetype", "application/epub+zip"},
+		{"META-INF/MANIFEST.MF", "Manifest-Version: 1.0\n"},
+	})
+	data, err := os.ReadFile(corrupt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Keep the content valid but break every stored copy of its CRC-32.
+	crc := make([]byte, 4)
+	binary.LittleEndian.PutUint32(crc, crc32.ChecksumIEEE([]byte("application/epub+zip")))
+	data = bytes.ReplaceAll(data, crc, []byte{0, 0, 0, 0})
+	if err := os.WriteFile(corrupt, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := zipIdent(nil, corrupt, "", "", "archive/zip", "archive/zip"); got != "java/jar" {
+		t.Errorf("jar with corrupt mimetype identified as %q, want java/jar", got)
 	}
 }

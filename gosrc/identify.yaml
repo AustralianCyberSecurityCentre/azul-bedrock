@@ -179,6 +179,9 @@ id_mappings:
   - id: document/email
     legacy: Email
     extension: eml
+  - id: document/epub
+    legacy: EPUB
+    extension: epub
   - id: document/installer/windows
     legacy: Windows Installer
     extension: msi
