@@ -436,7 +436,9 @@ func zipIdent(bufStartOfFile []byte, contentPath string, magic string, mime stri
 		is_jar = true
 	}
 
-	if is_jar && android_manifest && android_dex {
+	// APKs signed only with the v2/v3 schemes may have no META-INF/ entries,
+	// so don't require is_jar: manifest + dex at the root is enough.
+	if android_manifest && android_dex {
 		return "android/apk"
 	} else if is_ipa {
 		return "ios/ipa"

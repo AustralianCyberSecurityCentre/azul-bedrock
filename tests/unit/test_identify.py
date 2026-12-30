@@ -140,6 +140,25 @@ def test_zip_ident_epub(tmp_path):
     assert identify.zip_ident(b"", str(corrupt), fallback="archive/zip") == "java/jar"
 
 
+def test_zip_ident_apk_without_meta_inf(tmp_path):
+    """APKs signed only with v2/v3 schemes may have no META-INF/ entries."""
+    apk = tmp_path / "app.apk"
+    _write_zip(
+        apk,
+        [
+            ("AndroidManifest.xml", "<manifest/>"),
+            ("classes.dex", "dex\n035\x00"),
+            ("resources.arsc", "arsc"),
+        ],
+    )
+    assert identify.zip_ident(b"", str(apk), fallback="archive/zip") == "android/apk"
+
+    # A manifest without dex is not an APK.
+    not_apk = tmp_path / "not-apk.zip"
+    _write_zip(not_apk, [("AndroidManifest.xml", "<manifest/>"), ("readme.txt", "hello")])
+    assert identify.zip_ident(b"", str(not_apk), fallback="archive/zip") == "archive/zip"
+
+
 """ Python code to allow you to format a whole directory read for processing.
 import os
 from collections import Counter
