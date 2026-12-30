@@ -140,6 +140,28 @@ def test_zip_ident_epub(tmp_path):
     assert identify.zip_ident(b"", str(corrupt), fallback="archive/zip") == "java/jar"
 
 
+def test_zip_ident_odf(tmp_path):
+    """ODF containers contain META-INF/manifest.xml but must not be jars."""
+    cases = [
+        ("application/vnd.oasis.opendocument.text", "document/odt/text"),
+        ("application/vnd.oasis.opendocument.spreadsheet", "document/odt/spreadsheet"),
+        ("application/vnd.oasis.opendocument.presentation", "document/odt/presentation"),
+        ("application/vnd.oasis.opendocument.graphics", "document/odt/graphics"),
+        ("application/vnd.oasis.opendocument.text-template", "document/odt/text"),
+    ]
+    for mimetype, want in cases:
+        odf = tmp_path / "doc.odf"
+        _write_zip(
+            odf,
+            [
+                ("mimetype", mimetype),
+                ("META-INF/manifest.xml", "<manifest/>"),
+                ("content.xml", "<document/>"),
+            ],
+        )
+        assert identify.zip_ident(b"", str(odf), fallback="archive/zip") == want
+
+
 """ Python code to allow you to format a whole directory read for processing.
 import os
 from collections import Counter

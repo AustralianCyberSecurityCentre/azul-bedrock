@@ -170,3 +170,31 @@ func TestZipIdentEpub(t *testing.T) {
 		t.Errorf("jar with corrupt mimetype identified as %q, want java/jar", got)
 	}
 }
+
+func TestZipIdentOdf(t *testing.T) {
+	// ODF containers contain META-INF/manifest.xml but must not be
+	// identified as jars; the "mimetype" entry declares the real type.
+	cases := []struct {
+		mimetype string
+		want     string
+	}{
+		{"application/vnd.oasis.opendocument.text", "document/odt/text"},
+		{"application/vnd.oasis.opendocument.spreadsheet", "document/odt/spreadsheet"},
+		{"application/vnd.oasis.opendocument.presentation", "document/odt/presentation"},
+		{"application/vnd.oasis.opendocument.graphics", "document/odt/graphics"},
+		{"application/vnd.oasis.opendocument.text-template", "document/odt/text"},
+	}
+	for _, tc := range cases {
+		odf := writeZip(t, [][2]string{
+			{"mimetype", tc.mimetype},
+			{"META-INF/manifest.xml", "<manifest/>"},
+			{"content.xml", "<document/>"},
+		})
+		if got := zipIdent(nil, odf, "", "", "archive/zip", "archive/zip"); got != tc.want {
+			t.Errorf("odf %q identified as %q, want %q", tc.mimetype, got, tc.want)
+		}
+		if _, ok := cfg.Id_Mappings_Map[tc.want]; !ok {
+			t.Errorf("%s has no id mapping", tc.want)
+		}
+	}
+}

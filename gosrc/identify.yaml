@@ -190,22 +190,22 @@ id_mappings:
     extension: ""
   - id: document/odt/chart
     legacy: Data
-    extension: ""
+    extension: odc
   - id: document/odt/formula
     legacy: Data
-    extension: ""
+    extension: odf
   - id: document/odt/graphics
     legacy: Data
-    extension: ""
+    extension: odg
   - id: document/odt/presentation
     legacy: Data
-    extension: ""
+    extension: odp
   - id: document/odt/spreadsheet
     legacy: Data
-    extension: ""
+    extension: ods
   - id: document/odt/text
     legacy: Data
-    extension: ""
+    extension: odt
   - id: document/odt/web
     legacy: Data
     extension: ""
