@@ -112,7 +112,9 @@ def zip_ident(buf_start_of_file: bytes, file_path: str, fallback: str = "unknown
     if 0 < tot_files < (tot_class + tot_jar) * 2:
         is_jar = True
 
-    if is_jar and android_manifest and android_dex:
+    # APKs signed only with the v2/v3 schemes may have no META-INF/ entries,
+    # so don't require is_jar: manifest + dex at the root is enough.
+    if android_manifest and android_dex:
         return "android/apk"
     elif is_ipa:
         return "ios/ipa"

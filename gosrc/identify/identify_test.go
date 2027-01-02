@@ -170,3 +170,25 @@ func TestZipIdentEpub(t *testing.T) {
 		t.Errorf("jar with corrupt mimetype identified as %q, want java/jar", got)
 	}
 }
+
+func TestZipIdentApkWithoutMetaInf(t *testing.T) {
+	// APKs signed only with the v2/v3 schemes may contain no META-INF/
+	// entries; AndroidManifest.xml + classes.dex at the root still means APK.
+	apk := writeZip(t, [][2]string{
+		{"AndroidManifest.xml", "<manifest/>"},
+		{"classes.dex", "dex\n035\x00"},
+		{"resources.arsc", "arsc"},
+	})
+	if got := zipIdent(nil, apk, "", "", "archive/zip", "archive/zip"); got != "android/apk" {
+		t.Errorf("apk without META-INF identified as %q, want android/apk", got)
+	}
+
+	// A manifest without dex is not an APK.
+	notApk := writeZip(t, [][2]string{
+		{"AndroidManifest.xml", "<manifest/>"},
+		{"readme.txt", "hello"},
+	})
+	if got := zipIdent(nil, notApk, "", "", "archive/zip", "archive/zip"); got != "archive/zip" {
+		t.Errorf("zip with manifest only identified as %q, want archive/zip", got)
+	}
+}
