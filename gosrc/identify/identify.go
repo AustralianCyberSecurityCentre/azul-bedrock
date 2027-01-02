@@ -372,17 +372,20 @@ func zipIdent(bufStartOfFile []byte, contentPath string, magic string, mime stri
 	}
 	// Get contents of directory.
 	var file_list []string
-	is_epub := false
+	mimetype_type := ""
 	for _, f := range zipReader.File {
 		file_list = append(file_list, f.Name)
-		// EPUB containers declare themselves in a "mimetype" entry (OCF spec).
-		if f.Name == "mimetype" && isEpubMimetype(f) {
-			is_epub = true
+		// EPUB and ODF containers declare themselves in a "mimetype" entry
+		// (OCF spec for EPUB, ODF spec for OpenDocument).
+		if f.Name == "mimetype" {
+			if id, ok := mimetypeEntryTypes[readMimetypeEntry(f)]; ok {
+				mimetype_type = id
+			}
 		}
 	}
-	// EPUBs always contain META-INF/ so check before the jar heuristics.
-	if is_epub {
-		return "document/epub"
+	// These containers always contain META-INF/ so check before the jar heuristics.
+	if mimetype_type != "" {
+		return mimetype_type
 	}
 	// Determine if the files in the zip means it's a special kind of archive.
 	tot_files, tot_class, tot_jar := 0, 0, 0
@@ -460,20 +463,43 @@ func zipIdent(bufStartOfFile []byte, contentPath string, magic string, mime stri
 	}
 }
 
-// isEpubMimetype reports whether a zip "mimetype" entry holds the EPUB mime type.
-func isEpubMimetype(f *zip.File) bool {
+// mimetypeEntryTypes maps the contents of a zip "mimetype" entry to a file
+// type for container formats that declare themselves that way (EPUB and ODF).
+var mimetypeEntryTypes = map[string]string{
+	"application/epub+zip":                                     "document/epub",
+	"application/vnd.oasis.opendocument.chart":                 "document/odt/chart",
+	"application/vnd.oasis.opendocument.chart-template":        "document/odt/chart",
+	"application/vnd.oasis.opendocument.database":              "db/odt",
+	"application/vnd.oasis.opendocument.formula":               "document/odt/formula",
+	"application/vnd.oasis.opendocument.formula-template":      "document/odt/formula",
+	"application/vnd.oasis.opendocument.graphics":              "document/odt/graphics",
+	"application/vnd.oasis.opendocument.graphics-template":     "document/odt/graphics",
+	"application/vnd.oasis.opendocument.presentation":          "document/odt/presentation",
+	"application/vnd.oasis.opendocument.presentation-template": "document/odt/presentation",
+	"application/vnd.oasis.opendocument.spreadsheet":           "document/odt/spreadsheet",
+	"application/vnd.oasis.opendocument.spreadsheet-template":  "document/odt/spreadsheet",
+	"application/vnd.oasis.opendocument.text":                  "document/odt/text",
+	"application/vnd.oasis.opendocument.text-template":         "document/odt/text",
+	"application/vnd.oasis.opendocument.text-master":           "document/odt/text",
+	"application/vnd.oasis.opendocument.text-master-template":  "document/odt/text",
+	"application/vnd.oasis.opendocument.web":                   "document/odt/web",
+}
+
+// readMimetypeEntry returns the trimmed contents of a zip "mimetype" entry,
+// or "" if it can't be read.
+func readMimetypeEntry(f *zip.File) string {
 	rc, err := f.Open()
 	if err != nil {
-		return false
+		return ""
 	}
 	defer rc.Close()
-	buf := make([]byte, 64)
+	buf := make([]byte, 128)
 	n, err := io.ReadFull(rc, buf)
 	// A short entry is expected, any other error (e.g. bad checksum) means it can't be trusted.
 	if err != nil && err != io.ErrUnexpectedEOF {
-		return false
+		return ""
 	}
-	return strings.TrimSpace(string(buf[:n])) == "application/epub+zip"
+	return strings.TrimSpace(string(buf[:n]))
 }
 
 func dosIdent(bufStartOfFile []byte, contentPath string, magic string, mime string, currentType string, fallback string) string {

@@ -33,32 +33,56 @@ MIN_POINTS = 15
 MAX_INDICATOR_BUFFERED_BYTES_SIZE = 32000
 
 
-def _is_epub_mimetype(zf: zipfile.ZipFile) -> bool:
-    """Return True if the zip "mimetype" entry holds the EPUB mime type."""
+# Maps the contents of a zip "mimetype" entry to a file type for container
+# formats that declare themselves that way (EPUB and ODF).
+MIMETYPE_ENTRY_TYPES = {
+    b"application/epub+zip": "document/epub",
+    b"application/vnd.oasis.opendocument.chart": "document/odt/chart",
+    b"application/vnd.oasis.opendocument.chart-template": "document/odt/chart",
+    b"application/vnd.oasis.opendocument.database": "db/odt",
+    b"application/vnd.oasis.opendocument.formula": "document/odt/formula",
+    b"application/vnd.oasis.opendocument.formula-template": "document/odt/formula",
+    b"application/vnd.oasis.opendocument.graphics": "document/odt/graphics",
+    b"application/vnd.oasis.opendocument.graphics-template": "document/odt/graphics",
+    b"application/vnd.oasis.opendocument.presentation": "document/odt/presentation",
+    b"application/vnd.oasis.opendocument.presentation-template": "document/odt/presentation",
+    b"application/vnd.oasis.opendocument.spreadsheet": "document/odt/spreadsheet",
+    b"application/vnd.oasis.opendocument.spreadsheet-template": "document/odt/spreadsheet",
+    b"application/vnd.oasis.opendocument.text": "document/odt/text",
+    b"application/vnd.oasis.opendocument.text-template": "document/odt/text",
+    b"application/vnd.oasis.opendocument.text-master": "document/odt/text",
+    b"application/vnd.oasis.opendocument.text-master-template": "document/odt/text",
+    b"application/vnd.oasis.opendocument.web": "document/odt/web",
+}
+
+
+def _mimetype_entry_type(zf: zipfile.ZipFile) -> str:
+    """Return the file type declared by the zip "mimetype" entry, or ""."""
     try:
         with zf.open("mimetype") as mf:
-            return mf.read(64).strip() == b"application/epub+zip"
+            return MIMETYPE_ENTRY_TYPES.get(mf.read(128).strip(), "")
     except Exception:
-        # Unreadable entry (corrupt, encrypted, ...), so not identified as an EPUB.
-        return False
+        # Unreadable entry (corrupt, encrypted, ...), so it declares nothing.
+        return ""
 
 
 def zip_ident(buf_start_of_file: bytes, file_path: str, fallback: str = "unknown", **kwargs) -> str:
     """Extract filenames of a zipfile and attempt to identify a file type."""
     file_list = []
-    is_epub = False
+    mimetype_type = ""
     try:
         with zipfile.ZipFile(file_path, "r") as zf:
             file_list = [zfname for zfname in zf.namelist()]
-            # EPUB containers declare themselves in a "mimetype" entry (OCF spec).
+            # EPUB and ODF containers declare themselves in a "mimetype" entry
+            # (OCF spec for EPUB, ODF spec for OpenDocument).
             if "mimetype" in file_list:
-                is_epub = _is_epub_mimetype(zf)
+                mimetype_type = _mimetype_entry_type(zf)
     except Exception:
         return fallback
 
-    # EPUBs always contain META-INF/ so check before the jar heuristics.
-    if is_epub:
-        return "document/epub"
+    # These containers always contain META-INF/ so check before the jar heuristics.
+    if mimetype_type:
+        return mimetype_type
 
     tot_files = 0
     tot_class = 0
